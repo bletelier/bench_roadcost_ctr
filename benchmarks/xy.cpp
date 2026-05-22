@@ -1,0 +1,105 @@
+#include <cassert>
+#include <random> 
+#include "road-cost/road_cost.hpp"
+#include "ctr/ctr.hpp"
+#include "bench-lib/benchmark.hpp"
+#include "bench-lib/benchmark_manager.hpp"
+
+struct Data {
+  uint64_t origin;
+  uint64_t destination;
+  uint64_t t1;
+  uint64_t t2;
+};
+
+int main() {
+  std::random_device rd; 
+  std::mt19937 rng(rd()); 
+  std::vector<std::string> names = {"taxis_oporto","taxis_cc_5001x5001_oporto"};
+  for(size_t tt = 0; tt < names.size(); ++tt) {
+    std::string name = names[tt];
+    std::string input = "cds/rct"+name+".sdsl";
+    std::ifstream cds_path(input);
+    ct::rct<300> rct;
+    rct.load(cds_path);
+
+    input = "cds/ctr"+name+".sdsl";
+    cds_path = std::ifstream(input);
+    ct::ctr<32, 63, 300> ctr;
+    ctr.load(cds_path);
+
+    std::vector<Data> data;
+    std::ifstream file("input/"+name+".csv");
+    std::string linea;
+    int count = 0;
+
+    while (std::getline(file, linea)) {
+      if(count >= 1000) break;
+      std::uniform_int_distribution<> dis(1, 10);
+      if(dis(rng) == 1) {
+        count++;
+        std::vector<std::string> parsed = rct_utils::parse_line(linea, ":;");
+        uint64_t origin = std::stoull(parsed[0]);
+        uint64_t t1 = std::stoull(parsed[1]);
+        uint64_t destination = std::stoull(parsed[(uint64_t)parsed.size() - 2]);
+        uint64_t t2 = std::stoull(parsed[(uint64_t)parsed.size() - 1]);
+        data.push_back({origin, destination, t1, t2});
+      }
+    }
+
+
+    uint64_t n_runs = (uint64_t) data.size();
+    std::cout << n_runs << '\n';
+
+
+    uint64_t stops_sigma = rct.get_stops_sigma();
+    uint64_t timestamp_sigma = rct.get_timestamp_sigma();
+    BenchLib::BenchmarkManager manager;
+    for(int runs = 0; runs < n_runs; ++runs) {
+      BenchLib::Benchmark bench;
+      uint64_t origin = data[runs].origin;
+      uint64_t destination = data[runs].destination;
+      uint64_t t1 = (data[runs].t1/rct.get_time_interval()) - rct.get_time_delta();
+      std::uniform_int_distribution<uint64_t> dist_timestamp(t1-1, rct.get_timestamp_sigma() - 1);
+      uint64_t t2 = dist_timestamp(rng);
+
+      std::cout << name << ' ' << origin << ' ' << destination << ' ' << t1 << ' ' << t2 << std::endl;
+      bench.add(name+"_spatial_xy_rct", [&rct](uint64_t origin, uint64_t destination) {
+          return rct.from_x_to_y(origin, destination);
+          }, origin, destination).set_label("rct").set_size_in_megabytes(sdsl::size_in_mega_bytes(rct)).set_input_size(5001);
+
+      bench.add(name+"_spatial_xy_ctr", [&ctr](uint64_t origin, uint64_t destination) {
+          return ctr.bws_from_x_to_y(origin, destination);
+          }, origin, destination).set_label("ctr").set_size_in_megabytes(sdsl::size_in_mega_bytes(ctr)).set_input_size(5001);
+
+      bench.add(name+"_spatiotemporal_xy_rct", [&rct](uint64_t origin, uint64_t destination, uint64_t t1, uint64_t t2) {
+          return rct.from_x_to_y_te(origin, destination, t1, t2);
+          }, origin, destination, t1, t2).set_label("rct").set_size_in_megabytes(sdsl::size_in_mega_bytes(rct)).set_input_size(5001);
+
+      bench.add(name+"_spatiotemporal_xy_ctr", [&ctr](uint64_t origin, uint64_t destination, uint64_t t1, uint64_t t2) {
+          return ctr.bws_from_x_to_y_te(origin, destination, t1, t2);
+          }, origin, destination, t1, t2).set_label("ctr").set_size_in_megabytes(sdsl::size_in_mega_bytes(ctr)).set_input_size(5001);
+
+
+      bench.run();
+
+      uint64_t rct_s_r = bench.get_result<uint64_t>(0);
+      uint64_t ctr_s_r = bench.get_result<uint64_t>(1);
+      std::cout << rct_s_r << ' ' << ctr_s_r << std::endl;
+      assert(rct_s_r == ctr_s_r);
+
+      uint64_t rct_st_r = bench.get_result<uint64_t>(2);
+      uint64_t ctr_st_r = bench.get_result<uint64_t>(3);
+      std::cout << rct_st_r << ' ' << ctr_st_r << std::endl;
+      assert(rct_st_r == ctr_st_r);
+
+      manager.add_results(bench.get_tasks());
+    }
+    manager.average_by_task();
+    if(tt == 0) manager.write_csv("xy");
+    else manager.append_csv("xy");
+  }
+
+
+    return 0;
+}

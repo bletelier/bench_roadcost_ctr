@@ -1,0 +1,6 @@
+[submodule "external/bench-lib"]
+	path = external/bench-lib
+	url = https://github.com/bletelier/bench-lib.git
+[submodule "external/sdsl"]
+	path = external/sdsl
+	url = https://github.com/adriangbrandon/sdsl-lite.git
