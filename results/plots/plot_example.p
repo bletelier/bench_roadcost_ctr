@@ -1,18 +1,54 @@
 set datafile separator ","
 set encoding utf8
 
-set terminal pdfcairo enhanced
-set output "draws/fib_benchmark.pdf"
+set terminal pdfcairo enhanced color font "Times,8" size 8.5cm,7cm
+set output "draws/ex.pdf"
 
-set title "Fibonacci Benchmark"
-set xlabel "Input Size (n)"
+set multiplot layout 2,2 title "Average time [μs] vs compression ratio [%] of {/Courier ends-x} query"
+
+set title "Spatial {/Courier taxis-rev-geocod} "
 set ylabel "Average Time (μs)"
-
-set logscale y
+unset xlabel
+set xrange [0:100]
 set grid
-set key outside
+unset key
 
 plot \
-    "< tail -n +2 ../example_res.csv | grep ',fr,' | sort -t, -k3,3n" using 3:4:5:6 with yerrorlines pt 7 ps 0.4 title "Recursive (fr)", \
-    "< tail -n +2 ../example_res.csv | grep ',fm,' | sort -t, -k3,3n" using 3:4:5:6 with yerrorlines pt 7 ps 0.4 title "Memoized (fm)", \
-    "< tail -n +2 ../example_res.csv | grep ',ft,' | sort -t, -k3,3n" using 3:4:5:6 with yerrorlines pt 7 ps 0.4 title "Tabulated (ft)"
+    "< tail -n +2 ../ex.csv | grep 'taxis_oporto_spatial_ex_rct,' | sort -t, -k3,3n" using (100.0*$8/139.0):4 with points pt 7 ps 0.4 title "{/Courier ROaD-CoSt}", \
+    "< tail -n +2 ../ex.csv | grep 'taxis_oporto_spatial_ex_ctr,' | sort -t, -k3,3n" using (100.0*$8/139.0):4 with points pt 7 ps 0.4 title "{/Courier CTR}"
+
+set title "Spatio-temporal {/Courier taxis-rev-geocod} "
+unset ylabel
+unset xlabel
+set xrange [0:100]
+set grid
+unset key
+
+plot \
+    "< tail -n +2 ../ex.csv | grep 'taxis_oporto_spatiotemporal_ex_rct,' | sort -t, -k3,3n" using (100.0*$8/139.0):4 with points pt 7 ps 0.4 title "{/Courier ROaD-CoSt}", \
+    "< tail -n +2 ../ex.csv | grep 'taxis_oporto_spatiotemporal_ex_ctr,' | sort -t, -k3,3n" using (100.0*$8/139.0):4 with points pt 7 ps 0.4 title "{/Courier CTR}"
+
+set title "Spatial {/Courier taxis-grid-5001-5001} "
+set xlabel "Compression ratio (%)"
+set ylabel "Average Time (μs)"
+set xrange [0:100]
+set grid
+unset key
+
+plot \
+    "< tail -n +2 ../ex.csv | grep 'taxis_cc_5001x5001_oporto_spatial_ex_rct,' | sort -t, -k3,3n" using (100.0*$8/998.0):4 with points pt 7 ps 0.4 title "{/Courier ROaD-CoSt}", \
+    "< tail -n +2 ../ex.csv | grep 'taxis_cc_5001x5001_oporto_spatial_ex_ctr,' | sort -t, -k3,3n" using (100.0*$8/998.0):4 with points pt 7 ps 0.4 title "{/Courier CTR}"
+
+set title "Spatio-temporal {/Courier taxis-grid-5001-5001} "
+set xlabel "Compression ratio (%)"
+unset ylabel
+set xrange [0:100]
+set grid
+set key inside right center vertical
+set key font ",7" 
+
+plot \
+    "< tail -n +2 ../ex.csv | grep 'taxis_cc_5001x5001_oporto_spatiotemporal_ex_rct,' | sort -t, -k3,3n" using (100.0*$8/998.0):4 with points pt 7 ps 0.4 title "{/Courier ROaD-CoSt}", \
+    "< tail -n +2 ../ex.csv | grep 'taxis_cc_5001x5001_oporto_spatiotemporal_ex_ctr,' | sort -t, -k3,3n" using (100.0*$8/998.0):4 with points pt 7 ps 0.4 title "{/Courier CTR}"
+
+unset multiplot
